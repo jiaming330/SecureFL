@@ -1,0 +1,79 @@
+{
+  "job": "37a1e76a94d64fc5beae41c82d65e053",
+  "mode": "role-processes",
+  "dataset": "fashion_full",
+  "algorithm": "def",
+  "site_execution": "parallel_synchronous",
+  "coordinator_pid": 25024,
+  "sites": [
+    {
+      "site": "site-1",
+      "pid": 25296,
+      "train": 27000
+    },
+    {
+      "site": "site-2",
+      "pid": 14620,
+      "train": 27000
+    }
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "correct": 4630,
+      "validation": 6000,
+      "uploaded_ciphertext_bytes": 5648664,
+      "encoded_scalars": 46730,
+      "packs": 12,
+      "support_sha256": "5f46261949787b9da13414ce3f8793c564ceba568523f47b8c62a895dce7655c"
+    },
+    {
+      "round": 2,
+      "correct": 4980,
+      "validation": 6000,
+      "uploaded_ciphertext_bytes": 5649074,
+      "encoded_scalars": 46730,
+      "packs": 12,
+      "support_sha256": "b12661b42af171ef2150568e9f973fc8a09ef49ea044adc64481991149def839"
+    }
+  ],
+  "model_sha256": "d575acef6209935367b137ec4b82131148697925ef0bcb1769395427a12781d7",
+  "traffic": {
+    "site-1": {
+      "tcp_tx": 9810395,
+      "tcp_rx": 6412996,
+      "app_tx": 9785377,
+      "app_rx": 6397406,
+      "tx_socket_s": 0.06882839999968837,
+      "rx_socket_s": 0.007341699999642515,
+      "rx_wait_s": 2.4897436999999627,
+      "handshake_s": 0.0031546000000162167,
+      "handshake_tx": 11552,
+      "handshake_rx": 6480,
+      "pq_handshake_tx": 6352,
+      "pq_handshake_rx": 6230,
+      "pq_handshake_elapsed_s": 0.016726099999914368,
+      "pq_verified_records": 12,
+      "pq_sealed_records": 8,
+      "pq_record_overhead_tx": 320
+    },
+    "site-2": {
+      "tcp_tx": 4153477,
+      "tcp_rx": 5671387,
+      "app_tx": 4136114,
+      "app_rx": 5656854,
+      "tx_socket_s": 0.06774380000024394,
+      "rx_socket_s": 0.003615399999375768,
+      "rx_wait_s": 2.3917327000002615,
+      "handshake_s": 0.003489400000034948,
+      "handshake_tx": 11553,
+      "handshake_rx": 6479,
+      "pq_handshake_tx": 6352,
+      "pq_handshake_rx": 6230,
+      "pq_handshake_elapsed_s": 0.01569680000000062,
+      "pq_verified_records": 10,
+      "pq_sealed_records": 6,
+      "pq_record_overhead_tx": 240
+    }
+  }
+}

@@ -1,0 +1,7 @@
+torch==2.9.1+cpu
+torchvision==0.24.1+cpu
+numpy==2.3.5
+pandas==2.3.3
+tenseal==0.3.16
+pqcrypto==1.0.0
+cryptography==46.0.3

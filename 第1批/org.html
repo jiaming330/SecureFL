@@ -1,0 +1,60 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>多机构联合训练 · SecureFL</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#1d3045;font:15px "Microsoft YaHei",sans-serif}header{background:#172f50;color:white;padding:18px max(5vw,24px);display:flex;align-items:center;gap:15px}header strong{font: bold 24px Arial}header a{color:white;margin-left:auto}main{max-width:1120px;margin:32px auto;padding:0 18px}h1{font-size:30px;margin-bottom:6px}h2{font-size:19px;margin:0 0 14px}p,small{color:#50647a;line-height:1.65}section,article{background:white;border:1px solid #d4dfe9;border-radius:10px;padding:20px;margin:12px 0}article{padding:14px}label{display:grid;gap:5px;margin:8px 0}input,select,button{font:inherit;padding:9px;border:1px solid #b9cad8;border-radius:5px;max-width:100%}button,.download{cursor:pointer;background:#146082;color:white;border:0;padding:9px 14px;border-radius:5px;margin:3px 5px 3px 0;display:inline-block;text-decoration:none}button:disabled{opacity:.45}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}summary{cursor:pointer;font-weight:bold;padding:6px}code{overflow-wrap:anywhere}#msg{position:sticky;top:0;background:#fff8d9;color:#302d20;padding:10px;z-index:2}#msg:empty,[hidden]{display:none!important}.pill{color:#11675d;background:#e4f5ef;border-radius:12px;padding:3px 9px;font-size:13px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row label{display:inline-block}input[type=checkbox]{width:auto}.sitehead{background:#115e60}.overview{gap:12px;margin:12px 0}.overview span{background:#eef3f7;min-width:140px;padding:10px 14px;border-radius:6px}.overview b{display:block;font-size:20px}.contract{margin:12px 0}.contract summary{color:#145c76}</style>
+<header><strong>SecureFL</strong><span id="brand"></span><a id="back" href="/modes">运行方式</a></header><main><h1 id="title">多机构联合训练</h1><p id="intro"></p><div id="msg" role="status"></div>
+<section><h2>联合训练总览</h2><label>展示任务<select id="focusJob"></select></label><div id="overview"></div><a href="#tasks">查看参与决定与交付 ↓</a></section><div id="admin" hidden><section><h2>机构登记与审核</h2><div id="registry"></div><details><summary>登记机构申请</summary><div class="grid"><label>机构名称<input id="name"></label><label>约定站点编号<select id="reg"></select></label><label>站点导出的 CSR<input id="csr" type="file" accept=".csr"></label></div><button id="register">登记待审核机构</button></details></section>
+<section><h2>创建联合训练任务</h2><label>任务名称<input id="jobname" value="多机构图像分类"></label><div id="roster" class="row"></div><div class="grid"><label>协调端可达地址<input id="host" placeholder="填写站点可访问的主机名或 IP"></label><label>监听端口<input type="number" id="port" value="18445"></label><label>数据与标签约定<select id="ds"><option value="fashion_full">Fashion-MNIST</option><option value="cifar10_full">CIFAR-10</option><option value="patterns">几何纹理 · 测试</option><option value="mnist_full">MNIST</option><option value="kmnist_full">KMNIST</option></select></label><label>聚合方式<select id="alg"><option value="ef">稀疏 CKKS + EF</option><option value="full">全量 CKKS</option><option value="adaptive">公共验证反馈 + EF</option><option value="def">稀疏 CKKS + DEF</option></select></label><label>训练轮数<input type="number" id="rounds" value="3" min="1" max="100"></label></div><label class="row"><input type="checkbox" id="rehearse">同机回环演练（独立进程，同一系统账户）</label><button id="create">签发所选机构的任务邀请</button></section></div>
+<div id="local" hidden><section><h2>本站身份</h2><div id="identity"></div></section><section><h2>接收任务邀请</h2><div class="grid"><label>本站专属邀请文件<input type="file" id="inv" accept=".json"></label><label>经独立渠道确认的 CA 指纹<input id="pin" placeholder="64 位 SHA-256"></label></div><button id="receive">验证签名并接收</button></section></div>
+<section id="tasks"><h2>任务与交付</h2><div id="jobs"></div></section></main>
+<script>
+const el=id=>document.getElementById(id), roles=Array.from({length:8},(_,i)=>'site-'+(i+1)),options=roles.map(v=>'<option>'+v+'</option>').join('');el('reg').innerHTML=options;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const link=(op,label)=>'<a class="download" href="/org/'+op+'">'+esc(label)+'</a>';
+const button=(op,id,label)=>'<button data-op="'+op+'" data-id="'+esc(id)+'">'+esc(label)+'</button>';
+const voteNames={received:'已接收 · 核对中',ready:'已就绪',refused:'已拒绝'};
+function participationPanel(j,central,sites){
+  if(!j.contract)return '';
+  const c=j.contract;
+  let out='<details class="contract"><summary>任务数据合同 · '+esc(c.model)+'</summary><p>'+esc(c.input)+' · '+esc(c.transform)+'</p><p>'+c.labels.map((v,i)=>i+' = '+esc(v)).join('　')+'</p><small>'+esc(c.split)+'</small></details>';
+  if(central){
+    out+='<div class="row">'+j.sites.map(s=>'<span class="pill">'+esc(sites[s]?.name||s)+' · '+(voteNames[j.votes?.[s]]||'等待回执')+'</span>').join('')+'</div>';
+    if(j.state==='待启动')out+='<small>状态监听 TCP '+esc(j.receipt_port)+'。无法直连时，可导入站点导出的签名回执。</small><input aria-label="导入签名回执" type="file" accept=".json" data-receipt="'+esc(j.id)+'">';
+  }else if(j.receipt){
+    out+='<p>'+ (j.ack?'中央端已确认收到本次决定。':'尚未收到中央端确认，可重新发送或转交签名回执。')+'</p>';
+    if(!j.ack)out+=button('resend',j.id,'重新发送');
+    out+=link('receipt/'+j.id,'导出本站签名回执');
+  }
+  return out;
+}
+document.addEventListener('change',e=>{
+  const id=e.target.dataset.receipt;
+  if(id&&e.target.files.length)act(async()=>{
+    const f=e.target.files[0];
+    if(f.size>8192)throw Error('回执过大');
+    await post('import_receipt',{id,bundle:JSON.parse(await f.text())});
+  })
+});
+function overview(s,job){
+
+  if(!job)return '尚无任务。';
+  const meters=Object.values(job.live.sites||{}).map(v=>v.traffic||{});const hand=meters.reduce((n,v)=>n+(v.pq_handshake_tx||0)+(v.pq_handshake_rx||0),0);const sealed=meters.reduce((n,v)=>n+(v.pq_verified_records||0)+(v.pq_sealed_records||0),0);const security=hand?'<p><strong>后量子应用通道</strong> · ML-KEM-768 会话 · ML-DSA-65 身份验证 · AES-256-GCM</p><small>训练连接的应用握手 '+hand.toLocaleString()+' B · 已收发保护记录 '+sealed+' 条</small>':'';const progress=s.role==='site'&&job.state==='完成'?job.rounds:job.rounds_done||Math.max(0,...Object.values(job.live.sites||{}).map(v=>v.round||0));
+  return '<strong>'+esc(job.name)+'</strong><div class="row overview">'+[
+    ['参与机构',job.sites.length+' 家'],['任务状态',Object.values(job.votes||{}).includes('refused')?'有机构拒绝':job.state],['进度',progress+' / '+job.rounds+' 轮'],
+    ['末轮验证准确率',job.accuracy==null?(s.role==='site'?'见中央端':'待交付'):(100*job.accuracy).toFixed(2)+'%']
+  ].map(([k,v])=>'<span><small>'+esc(k)+'</small><b>'+esc(v)+'</b></span>').join('')+'</div>'+security;
+}
+ let cache='',busy=false;
+async function post(op,data){let r=await fetch('/org/'+op,{method:'POST',headers:{'Content-Type':'application/json','X-Field':'start'},body:JSON.stringify(data)});let v=await r.json();if(!r.ok)throw Error(v.error);cache='';await refresh()}
+async function act(fn){if(busy)return;busy=true;el('msg').textContent='处理中…';try{await fn();el('msg').textContent='操作已处理'}catch(e){el('msg').textContent=e.message}finally{busy=false}}
+async function file(id){let f=el(id).files[0];if(!f||f.size>64000)throw Error('请选择有效的小型凭据文件');return f.text()}
+el('register').onclick=()=>act(async()=>post('register',{site:el('reg').value,name:el('name').value,csr:await file('csr')}));
+el('rehearse').onchange=()=>{if(el('rehearse').checked)el('host').value='127.0.0.1'};el('create').onclick=()=>act(()=>post('create',{sites:[...document.querySelectorAll('#roster input:checked')].map(v=>v.value),name:el('jobname').value,rehearsal:el('rehearse').checked,host:el('host').value.trim(),port:+el('port').value,dataset:el('ds').value,algorithm:el('alg').value,rounds:+el('rounds').value}));
+el('receive').onclick=()=>act(async()=>post('receive',{bundle:JSON.parse(await file('inv')),pin:el('pin').value}));
+document.addEventListener('click',e=>{const b=e.target.closest('[data-op]');if(!b)return;const id=b.dataset.id,op=b.dataset.op;if(op==='ready'){if(confirm('我已核对本任务的输入规格、预处理和每个编号的标签含义，与本站数据一致。同意参与本任务？'))act(()=>post(op,{id,confirmed:true}));return}if(op==='predict'){const pin=prompt('请输入中央端交付的模型 SHA-256');if(pin)act(()=>post(op,{id,pin}));return}if(op==='approve'){const pin=prompt('请输入通过独立渠道向本站核对的 CSR 文件 SHA-256');if(pin)act(()=>post(op,{site:id,pin}));return}if(op==='reject'&&!confirm('确认拒绝本次任务？'))return;act(()=>post(op,op==='enroll'?{site:el('slot').value}:{id}))});
+async function refresh(){const r=await fetch('/org/state');const s=await r.json();if(!r.ok)throw Error(s.error);const serialized=JSON.stringify(s);if(cache===serialized)return;cache=serialized;const central=s.role==='central',sites=Object.entries(s.sites);
+const picker=el('focusJob'),chosen=picker.value;picker.replaceChildren(...s.jobs.map(j=>new Option(j.name,j.id)));picker.value=s.jobs.find(j=>j.id===chosen)?.id||s.jobs.find(j=>j.state==='运行中')?.id||s.jobs.find(j=>j.state==='完成')?.id||s.jobs[0]?.id||'';const show=()=>el('overview').innerHTML=overview(s,s.jobs.find(j=>j.id===picker.value));picker.onchange=show;show();el('brand').textContent=central?'中央管理端':'SecureFL Site';el('back').hidden=!central;document.querySelector('header').className=central?'':'sitehead';el('title').textContent=central?'多机构协作工作台':'机构站点工作台';el('intro').textContent=central?'审核站点身份，选择参与机构并跟踪密文训练。':'在本机保管身份私钥、导入数据并决定是否参与每个任务。';el('admin').hidden=!central;el('local').hidden=central;
+if(central){const checked=[...document.querySelectorAll('#roster input:checked')].map(v=>v.value);el('registry').innerHTML=sites.map(([k,v])=>'<article><strong>'+esc(v.name)+'</strong> · '+esc(k)+' <span class="pill">'+(v.approved?'身份已审核':'待审核')+'</span><p>CSR 指纹 <code>'+esc(v.digest)+'</code></p>'+(v.approved?'':button('approve',k,'核对指纹并审核'))+'</article>').join('')||'<p>尚未登记机构。请各站点先导出自己的 CSR。</p>';el('roster').innerHTML=sites.filter(([,v])=>v.approved).map(([k,v])=>'<label><input type="checkbox" value="'+esc(k)+'" '+(checked.includes(k)?'checked':'')+'> '+esc(v.name)+' · '+esc(k)+'</label>').join('')||'<small>登记并审核至少两个机构后可勾选参与方。</small>'}
+else{el('identity').innerHTML=sites.length?'<p>'+esc(sites[0][0])+' · CSR SHA-256 <code>'+esc(sites[0][1].digest)+'</code></p>'+link('csr','导出本站 CSR'):'<label>与管理员约定的编号<select id="slot">'+options+'</select></label>'+button('enroll','','生成本站身份')}
+el('jobs').innerHTML=s.jobs.map(j=>{let actions='';if(central){actions=j.sites.map(k=>link('invite/'+j.id+'/'+k,'导出 '+(s.sites[k]?.name||k)+' 邀请')).join('');if(j.state==='待启动'&&j.sites.every(s=>j.votes?.[s]==='ready'))actions+=button('start',j.id,'启动协调端监听');if(j.model)actions+=link('model/'+j.id,'下载已校验模型')}else{if(['待检查数据','待确认'].includes(j.state))actions+=button('data',j.id,'选择本机 NPZ 并检查')+button('reject',j.id,'拒绝任务');if(j.rehearsal&&['待检查数据','待确认'].includes(j.state))actions+=button('sample',j.id,'载入本站公开演练分片');if(j.state==='完成')actions+=button('predict',j.id,'用交付模型分类图片');if(j.state==='待确认')actions+=button('ready',j.id,'核对合同并同意参与');if(j.state==='已同意参与')actions+=button('accept',j.id,'监听就绪后启动本站')}
+return '<article><strong>'+esc(j.name)+'</strong> <span class="pill">'+esc(j.state)+'</span><p>'+(j.rehearsal?'同机回环演练 · ':'多机配置 · ')+esc(j.dataset)+' · '+esc(j.algorithm)+' · '+esc(j.rounds)+' 轮 · '+esc(j.sites.join(' / '))+'</p>'+(central?'<p>请独立告知站点 CA 指纹 <code>'+esc(j.pin)+'</code></p>':'')+(j.samples?'<p>本站已封存 '+esc(j.samples)+' 个样本</p>':'')+Object.entries(j.live.sites||{}).map(([k,v])=>'<p>'+esc(s.sites[k]?.name||k)+' · '+esc(v.state)+' · 第 '+esc(v.round)+' 轮</p>').join('')+(j.expires?'<p>证书有效至 '+esc(j.expires)+'</p>':'')+(j.model?'<p>模型 SHA-256 <code>'+esc(j.model)+'</code></p>':'')+(j.prediction?'<p>图片分类：'+esc(j.prediction.label)+' · softmax 得分 '+esc((100*j.prediction.score).toFixed(1))+'%</p>':'')+participationPanel(j,central,s.sites)+actions+'</article>'}).join('')||'<p>暂无任务。</p>'}
+refresh().catch(e=>el('msg').textContent=e.message);setInterval(()=>{if(!busy)refresh().catch(e=>el('msg').textContent=e.message)},2000)
+</script></html>

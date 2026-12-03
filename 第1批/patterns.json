@@ -1,0 +1,8 @@
+{
+  "id": "patterns",
+  "name": "几何纹理 · 合成分类样例",
+  "samples": 240,
+  "classes": 3,
+  "validation": 24,
+  "sha256": "327b92abc2bde4a830c591c1c052bb5fbaff4bfd83148ade52aba0be796377dd"
+}
